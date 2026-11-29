@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM alpine:3.23 AS web-download
+FROM alpine:3.24 AS web-download
 
 RUN apk add --no-cache ca-certificates curl jq unzip
 

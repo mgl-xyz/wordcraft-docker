@@ -23,14 +23,15 @@ ARG WORDCRAFT_REF=main
 
 WORKDIR /src
 
+RUN git clone --filter=blob:none https://github.com/storytold/wordcraft.git wordcraft \
+    && cd wordcraft \
+    && git fetch --depth 1 origin "${WORDCRAFT_REF}" \
+    && git checkout --detach FETCH_HEAD
+
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
     --mount=type=cache,target=/src/wordcraft/target \
-    git clone --filter=blob:none https://github.com/storytold/wordcraft.git wordcraft \
-    && cd wordcraft \
-    && git fetch --depth 1 origin "${WORDCRAFT_REF}" \
-    && git checkout --detach FETCH_HEAD \
-    && cd apps/wordcraft-web \
+    cd /src/wordcraft/apps/wordcraft-web \
     && trunk build --release
 
 FROM nginx:1.29-alpine AS runtime

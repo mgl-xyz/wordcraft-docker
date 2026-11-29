@@ -1,0 +1,7 @@
+services:
+  wordcraft:
+    image: ghcr.io/mgl-xyz/wordcraft-docker:latest
+    container_name: wordcraft
+    ports:
+      - "${WORDCRAFT_PORT:-8080}:80"
+    restart: unless-stopped

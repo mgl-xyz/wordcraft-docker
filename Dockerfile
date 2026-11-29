@@ -1,43 +1,38 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1
 
-ARG RUST_IMAGE=rust:1.100-bookworm
+FROM alpine:3.23 AS web-download
 
-FROM ${RUST_IMAGE} AS builder
+RUN apk add --no-cache ca-certificates curl jq unzip
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-       binaryen \
-       build-essential \
-       ca-certificates \
-       git \
-       pkg-config \
-    && rm -rf /var/lib/apt/lists/*
+ARG WORDCRAFT_VERSION=latest
 
-RUN rustup target add wasm32-unknown-unknown
+RUN set -eux; \
+    if [ "${WORDCRAFT_VERSION}" = "latest" ]; then \
+      release_api="https://api.github.com/repos/storytold/wordcraft/releases/latest"; \
+    else \
+      version="${WORDCRAFT_VERSION#v}"; \
+      release_api="https://api.github.com/repos/storytold/wordcraft/releases/tags/v${version}"; \
+    fi; \
+    curl --fail --silent --show-error --location \
+      -H "Accept: application/vnd.github+json" \
+      -H "X-GitHub-Api-Version: 2022-11-28" \
+      "${release_api}" -o /tmp/release.json; \
+    asset="$(jq -cer '[.assets[] | select(.name | test("^wordcraft-web-[0-9].*\\.zip$"))] | if length == 1 then .[0] else error("expected exactly one official WordCraft web ZIP asset") end' /tmp/release.json)"; \
+    download_url="$(printf '%s' "${asset}" | jq -er '.browser_download_url')"; \
+    digest="$(printf '%s' "${asset}" | jq -er '.digest | select(startswith("sha256:")) | sub("^sha256:"; "")')"; \
+    curl --fail --silent --show-error --location "${download_url}" -o /tmp/wordcraft-web.zip; \
+    echo "${digest}  /tmp/wordcraft-web.zip" | sha256sum -c -; \
+    mkdir -p /tmp/web /site; \
+    unzip -q /tmp/wordcraft-web.zip -d /tmp/web; \
+    site_dir="$(find /tmp/web -mindepth 1 -maxdepth 1 -type d -name 'wordcraft-web-*' -print -quit)"; \
+    test -n "${site_dir}"; \
+    test -s "${site_dir}/index.html"; \
+    cp -a "${site_dir}/." /site/
 
-RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    --mount=type=cache,target=/usr/local/cargo/git \
-    cargo install --locked trunk
-
-ARG WORDCRAFT_REF=main
-
-WORKDIR /src
-
-RUN git clone --depth 1 --filter=blob:none --no-checkout https://github.com/storytold/wordcraft.git wordcraft \
-    && cd wordcraft \
-    && git fetch --depth 1 origin "${WORDCRAFT_REF}" \
-    && git checkout --detach FETCH_HEAD
-
-RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    --mount=type=cache,target=/usr/local/cargo/git \
-    --mount=type=cache,target=/src/wordcraft/target \
-    cd /src/wordcraft/apps/wordcraft-web \
-    && trunk build --release
-
-FROM nginx:1.29-alpine AS runtime
+FROM nginx:mainline-alpine AS runtime
 
 COPY nginx/default.conf /etc/nginx/conf.d/default.conf
-COPY --from=builder /src/wordcraft/dist/web/ /usr/share/nginx/html/
+COPY --from=web-download /site/ /usr/share/nginx/html/
 
 EXPOSE 80
 

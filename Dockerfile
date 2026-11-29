@@ -23,7 +23,7 @@ ARG WORDCRAFT_REF=main
 
 WORKDIR /src
 
-RUN git clone --filter=blob:none https://github.com/storytold/wordcraft.git wordcraft \
+RUN git clone --depth 1 --filter=blob:none --no-checkout https://github.com/storytold/wordcraft.git wordcraft \
     && cd wordcraft \
     && git fetch --depth 1 origin "${WORDCRAFT_REF}" \
     && git checkout --detach FETCH_HEAD

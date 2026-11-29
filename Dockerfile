@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1
 
 ARG RUST_IMAGE=rust:1.100-bookworm
 
@@ -34,7 +34,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cd /src/wordcraft/apps/wordcraft-web \
     && trunk build --release
 
-FROM nginx:1.29-alpine AS runtime
+FROM nginx:mainline-alpine AS runtime
 
 COPY nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /src/wordcraft/dist/web/ /usr/share/nginx/html/

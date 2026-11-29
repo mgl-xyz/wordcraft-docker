@@ -10,10 +10,10 @@ on:
     - cron: "17 3 * * *"
   workflow_dispatch:
     inputs:
-      upstream_ref:
-        description: "WordCraft upstream branch, tag, or commit SHA"
+      wordcraft_version:
+        description: "Official WordCraft release version (latest or e.g. 0.19.1)"
         required: true
-        default: "main"
+        default: "latest"
 
 permissions:
   contents: read
@@ -61,6 +61,6 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            WORDCRAFT_REF=${{ inputs.upstream_ref || 'main' }}
+            WORDCRAFT_VERSION=${{ inputs.wordcraft_version || 'latest' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
